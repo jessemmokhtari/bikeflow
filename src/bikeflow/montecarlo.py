@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from . import estimation as est
+from . import inference as inf
 
 _MAX_BLOCK_ELEMS = 4_000_000  # cap on the size of one (r, n) array
 
@@ -134,3 +135,117 @@ def simulate_nb(lam: float, alpha: float, expo_ref, n: int, R: int, rng: np.rand
                 lam_m, alpha_m, ok = est.nb_mle_point(y[j], e[j])
                 out["lam_mle"][d + j], out["alpha_mle"][d + j], out["converged"][d + j] = lam_m, alpha_m, ok
     return pd.DataFrame(out)
+
+
+# --------------------------------------------------------------------------- step 4: tests and intervals
+def simulate_lrt_null(lam: float, expo_ref, n: int, R: int, rng: np.random.Generator) -> np.ndarray:
+    """Monte Carlo #2a: parametric bootstrap of the Poisson-vs-NB likelihood-ratio statistic under H0.
+
+    Data are simulated from the Poisson model (alpha = 0) with exposures resampled from the real ones.
+    Returns R statistics; about half are exactly 0 (constrained MLE of alpha on the boundary).
+    """
+    expo_ref = np.asarray(expo_ref, dtype=float)
+    out = np.zeros(R)
+    step = _block_rows(n)
+    for d in range(0, R, step):
+        r = min(step, R - d)
+        e = rng.choice(expo_ref, size=(r, n), replace=True)
+        y = rng.poisson(lam * e)
+        for j in range(r):
+            out[d + j] = inf.lrt_poisson_vs_nb(y[j], e[j])
+    return out
+
+
+def simulate_interval_inputs(lam: float, alpha: float, expo_ref, n: int, R: int,
+                             rng: np.random.Generator) -> pd.DataFrame:
+    """Sufficient quantities for the interval comparisons of Monte Carlo #2b.
+
+    Poisson world when ``alpha == 0``, negative binomial world otherwise. Columns: total count ``t``,
+    total exposure ``e_sum``, ``sq_resid`` = sum (y - lam_hat e)^2 (sandwich) and ``pearson`` =
+    Pearson statistic / (n - 1) (quasi-Poisson dispersion).
+    """
+    expo_ref = np.asarray(expo_ref, dtype=float)
+    out = {k: np.empty(R) for k in ("t", "e_sum", "sq_resid", "pearson")}
+    step = _block_rows(n)
+    for d in range(0, R, step):
+        r = min(step, R - d)
+        e = rng.choice(expo_ref, size=(r, n), replace=True)
+        rate = lam * e
+        if alpha > 0:
+            rate = rate * rng.gamma(1.0 / alpha, alpha, size=(r, n))
+        y = rng.poisson(rate)
+        t, e_sum = y.sum(axis=1), e.sum(axis=1)
+        mu = (t / e_sum)[:, None] * e
+        sl = slice(d, d + r)
+        out["t"][sl], out["e_sum"][sl] = t, e_sum
+        out["sq_resid"][sl] = ((y - mu) ** 2).sum(axis=1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            out["pearson"][sl] = np.nan_to_num(((y - mu) ** 2 / mu).sum(axis=1) / (n - 1))
+    return pd.DataFrame(out)
+
+
+def coverage_summary(inputs: pd.DataFrame, truth: float, level: float = 0.95) -> pd.DataFrame:
+    """Coverage, mean width and one-sided miss rates of five intervals for lam, with Monte Carlo errors.
+
+    Wald, likelihood ratio and Garwood assume the Poisson model. The last two are corrections whose
+    variance does not rely on it: quasi-Poisson (variance scaled by the Pearson dispersion) and the
+    sandwich (empirical variance of the residuals).
+    """
+    t, E = inputs["t"].to_numpy(), inputs["e_sum"].to_numpy()
+    lam_hat = t / E
+    ivs = dict(inf.poisson_intervals(t, E, level))
+    ivs["Quasi-Poisson Wald"] = inf.wald_interval(lam_hat, inputs["pearson"].to_numpy() * lam_hat / E, level)
+    ivs["Sandwich Wald"] = inf.wald_interval(lam_hat, inputs["sq_resid"].to_numpy() / E**2, level)
+    R = len(t)
+    rows = []
+    for name, (lo, hi) in ivs.items():
+        cov = ((lo <= truth) & (truth <= hi)).mean()
+        rows.append({"interval": name, "coverage": cov, "se": np.sqrt(cov * (1 - cov) / R),
+                     "mean width": (hi - lo).mean(),
+                     "miss: truth below": (truth < lo).mean(), "miss: truth above": (truth > hi).mean()})
+    return pd.DataFrame(rows).set_index("interval")
+
+
+# --------------------------------------------------------------------------- step 4: multiplicity
+def simulate_multiplicity(e_groups, lam: float, alpha: float, delta: float, alt_idx, R: int,
+                          rng: np.random.Generator, block: int = 20) -> dict[str, np.ndarray]:
+    """Monte Carlo #2c: p-values of m group tests, each comparing a group's rate with the overall rate.
+
+    ``e_groups`` has shape (m, g): the exposures of the g units of each of the m groups. Every group has
+    rate ``lam``, except the groups in ``alt_idx`` whose rate is multiplied by ``1 + delta``.
+    Counts are Poisson when ``alpha == 0`` and negative binomial (unit-level gamma mixing) otherwise.
+
+    Returns a dict of three (R, m) arrays of p-values, one per test:
+
+    * ``"Poisson exact test"``: T_g ~ Poisson(lam_hat * E_g);
+    * ``"NB z-test"``: normal z-test with variance sum(mu + alpha_hat * mu^2);
+    * ``"Moment-matched NB test"``: same mean and variance, but a negative binomial law, which keeps the
+      skewness of the total and is therefore reliable far in the tails.
+
+    The overall rate and alpha (pooled moment estimate) are re-estimated on each simulated dataset.
+    """
+    e_groups = np.asarray(e_groups, dtype=float)
+    m, g = e_groups.shape
+    E_g, E2_g = e_groups.sum(axis=1), (e_groups**2).sum(axis=1)
+    lam_vec = np.full(m, float(lam))
+    lam_vec[np.asarray(alt_idx, dtype=int)] *= 1.0 + delta
+    p = {k: np.empty((R, m)) for k in ("Poisson exact test", "NB z-test", "Moment-matched NB test")}
+    for d in range(0, R, block):
+        r = min(block, R - d)
+        rate = lam_vec[None, :, None] * e_groups[None]
+        if alpha > 0:
+            rate = rate * rng.gamma(1.0 / alpha, alpha, size=(r, m, g))
+        else:
+            rate = np.broadcast_to(rate, (r, m, g))
+        y = rng.poisson(rate)
+        T = y.sum(axis=2)
+        lam_hat = T.sum(axis=1) / E_g.sum()
+        mu = lam_hat[:, None, None] * e_groups[None]
+        alpha_hat = np.maximum((((y - mu) ** 2 - mu).sum(axis=(1, 2))) / (mu**2).sum(axis=(1, 2)), 0.0)
+        mean_g = lam_hat[:, None] * E_g[None]
+        var_g = mean_g + alpha_hat[:, None] * lam_hat[:, None] ** 2 * E2_g[None]
+        sl = slice(d, d + r)
+        p["Poisson exact test"][sl] = inf.poisson_two_sided_pvalue(T, mean_g)
+        p["NB z-test"][sl] = inf.normal_two_sided_pvalue((T - mean_g) / np.sqrt(var_g))
+        p["Moment-matched NB test"][sl] = inf.nb_moment_matched_pvalue(T, mean_g, var_g)
+    return p
