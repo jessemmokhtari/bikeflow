@@ -62,6 +62,30 @@ def test_nb_mom_close_to_truth(exposures):
     assert alpha_hat == pytest.approx(alpha, rel=0.15)
 
 
+def test_nb_gradient_matches_finite_differences(exposures):
+    from scipy.optimize import approx_fprime
+
+    rng = np.random.default_rng(7)
+    g = rng.gamma(1 / 0.8, 0.8, size=2_000)
+    e = exposures[:2_000]
+    y = rng.poisson(2.0 * e * g).astype(float)
+    theta = np.log([2.3, 0.6])
+    _, grad = est.nb_nll_grad(theta, y, e)
+    num = approx_fprime(theta, lambda t: est.nb_nll_grad(t, y, e)[0], 1e-6)
+    np.testing.assert_allclose(grad, num, rtol=1e-4)
+
+
+def test_nb_mle_point_matches_nb_mle(exposures):
+    rng = np.random.default_rng(8)
+    g = rng.gamma(1 / 0.8, 0.8, size=exposures.size)
+    y = rng.poisson(2.0 * exposures * g)
+    lam, alpha, ok = est.nb_mle_point(y, exposures)
+    full = est.nb_mle(y, exposures)
+    assert ok
+    assert lam == pytest.approx(full.lam, rel=1e-4)
+    assert alpha == pytest.approx(full.alpha, rel=1e-4)
+
+
 def test_pmf_mixtures_sum_to_one(exposures):
     k = np.arange(0, 400)
     assert est.poisson_pmf_mixture(k, 2.0, exposures).sum() == pytest.approx(1.0, abs=1e-9)

@@ -27,8 +27,10 @@ for example `pip install -r requirements.txt` then `python -m pytest`.
 |---|---|
 | `src/bikeflow/data.py` | loading, quality checks, cleaning, station × day × slot aggregation, exposure |
 | `src/bikeflow/estimation.py` | Poisson and negative binomial estimators (MLE, method of moments) |
+| `src/bikeflow/montecarlo.py` | vectorised Monte Carlo simulations and summaries with Monte Carlo errors |
 | `notebooks/01_step1_model.ipynb` | step 1: data quality, descriptive statistics, model assumptions, sufficiency |
 | `notebooks/02_step2_estimation.ipynb` | step 2: MLE, method of moments, negative binomial |
+| `notebooks/03_step3_estimator_properties.ipynb` | step 3, Monte Carlo #1: bias, variance, Cramér-Rao bound, normality, decision theory |
 | `docs/data_sheet.md` | data sheet: source, licence, sizes, data dictionary, quality issues |
 | `figures/` | figures produced by the notebooks |
 | `tests/` | unit tests |

@@ -114,6 +114,53 @@ def _numerical_hessian(f, x: np.ndarray, h: float = 1e-4) -> np.ndarray:
     return H
 
 
+def nb_nll_grad(theta, y: np.ndarray, e: np.ndarray) -> tuple[float, np.ndarray]:
+    """Negative log-likelihood of the NB2 model and its gradient in theta = (log lam, log alpha).
+
+    With r = 1/alpha and mu = lam * e:
+      d l / d log(lam)   = sum r (y - mu) / (r + mu)
+      d l / d r          = sum [psi(y + r) - psi(r) + log r + 1 - log(r + mu) - (r + y) / (r + mu)]
+      d l / d log(alpha) = -r * d l / d r
+    """
+    lam, alpha = np.exp(theta[0]), np.exp(theta[1])
+    r = 1.0 / alpha
+    mu = lam * e
+    ll = np.sum(
+        special.gammaln(y + r) - special.gammaln(r) - special.gammaln(y + 1)
+        + r * (np.log(r) - np.log(r + mu)) + y * (np.log(mu) - np.log(r + mu))
+    )
+    g_lam = np.sum(r * (y - mu) / (r + mu))
+    dl_dr = np.sum(
+        special.digamma(y + r) - special.digamma(r) + np.log(r) + 1 - np.log(r + mu) - (r + y) / (r + mu)
+    )
+    return -ll, -np.array([g_lam, -r * dl_dr])
+
+
+def nb_mle_point(y, e) -> tuple[float, float, bool]:
+    """Fast MLE of (lam, alpha) without standard errors, for Monte Carlo loops.
+
+    Uses the analytic gradient with L-BFGS-B on the per-observation average (log-space, bounded alpha).
+    Returns (lam, alpha, converged). Starts from the moment estimates.
+    """
+    y, e = _as_arrays(y, e)
+    n = len(y)
+    lam0, a0 = nb_mom(y, e)
+    theta0 = np.log([lam0, max(a0, 1e-2)])
+
+    def fun(t):
+        v, g = nb_nll_grad(t, y, e)
+        return v / n, g / n
+
+    res = optimize.minimize(
+        fun, theta0, jac=True, method="L-BFGS-B",
+        bounds=[(None, None), (_LOG_ALPHA_MIN, 10.0)], options={"ftol": 1e-13, "gtol": 1e-9},
+    )
+    # L-BFGS-B sometimes reports a line-search precision loss at the optimum itself, so convergence
+    # is judged on the gradient norm of the per-observation objective as well.
+    converged = bool(res.success) or float(np.abs(res.jac).max()) < 1e-6
+    return float(np.exp(res.x[0])), float(np.exp(res.x[1])), converged
+
+
 def nb_mle(y, e, start: tuple[float, float] | None = None) -> NBFit:
     """Maximum likelihood for (lam, alpha), optimised in (log lam, log alpha).
 
