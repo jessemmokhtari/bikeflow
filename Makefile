@@ -2,7 +2,8 @@ PYTHON ?= python
 NOTEBOOKS := notebooks/01_step1_model.ipynb \
              notebooks/02_step2_estimation.ipynb \
              notebooks/03_step3_estimator_properties.ipynb \
-             notebooks/04_step4_tests_intervals.ipynb
+             notebooks/04_step4_tests_intervals.ipynb \
+             notebooks/05_step5_bayesian.ipynb
 
 .PHONY: help install data test notebooks clean
 

@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
+from . import bayes
 from . import estimation as est
 from . import inference as inf
 
@@ -249,3 +251,101 @@ def simulate_multiplicity(e_groups, lam: float, alpha: float, delta: float, alt_
         p["NB z-test"][sl] = inf.normal_two_sided_pvalue((T - mean_g) / np.sqrt(var_g))
         p["Moment-matched NB test"][sl] = inf.nb_moment_matched_pvalue(T, mean_g, var_g)
     return p
+
+
+# --------------------------------------------------------------------------- step 5: Bayesian inference
+def effective_alpha(alpha_unit: float, kappa: float, e_hours) -> np.ndarray | float:
+    """Extra-Poisson dispersion of a group total observed over ``e_hours`` of exposure.
+
+    Units are independent with dispersion ``alpha_unit``, so Var(T) = mu + alpha_unit * sum(mu_i^2) and
+    the total is negative binomial with alpha = alpha_unit * sum(e_i^2) / (sum e_i)^2 = alpha_unit * kappa / E,
+    where ``kappa = sum(e^2) / sum(e)`` is computed once on the real exposures.
+    """
+    return alpha_unit * kappa / np.asarray(e_hours, dtype=float)
+
+
+def simulate_group_counts(lam_true, e_hours: float, alpha_eff: float, R: int, rng: np.random.Generator) -> np.ndarray:
+    """R datasets of m group totals: Poisson(lam_g * E) when ``alpha_eff == 0``, negative binomial otherwise."""
+    mu = np.asarray(lam_true, dtype=float) * e_hours
+    rate = np.broadcast_to(mu, (R, mu.size))
+    if alpha_eff > 0:
+        rate = rate * rng.gamma(1.0 / alpha_eff, alpha_eff, size=(R, mu.size))
+    return rng.poisson(rate)
+
+
+def _prediction_scores(y_new, lo, hi, logpmf) -> dict[str, float]:
+    covered = ((lo <= y_new) & (y_new <= hi)).mean()
+    finite = np.isfinite(logpmf)
+    return {"coverage": covered, "se_coverage": np.sqrt(covered * (1 - covered) / y_new.size),
+            "log score (finite cases)": logpmf[finite].mean(), "impossible outcomes": 1.0 - finite.mean(),
+            "mean width": (hi - lo).mean()}
+
+
+def evaluate_bayes(lam_true, e_hours: float, alpha_eff: float, R: int, rng: np.random.Generator,
+                   expert: tuple[float, float], e_new: float, alpha_eff_new: float,
+                   level: float = 0.95) -> dict:
+    """Monte Carlo #3: estimation, credible-interval coverage and prediction for group rates.
+
+    Reference world: group g has true rate ``lam_true[g]`` and is observed over ``e_hours``; counts are
+    Poisson (``alpha_eff = 0``) or negative binomial. Estimators compared: MLE, empirical Bayes (Gamma prior
+    fitted by marginal likelihood on every simulated dataset), a fixed ``expert`` prior (a, b) and complete
+    pooling. A new period of ``e_new`` hours is then simulated to evaluate predictions.
+
+    Returns a dict with: ``total_se`` and ``total_nse`` (R-vectors per estimator: total squared error and
+    its Poisson-normalised version sum((est - lam)^2 / lam)), ``station_mse`` ((m,) per estimator),
+    ``coverage`` and ``width`` ((m,) per interval method), ``pred`` (prediction scores per method) and
+    ``eb`` ((R, 2) fitted prior parameters).
+    """
+    lam = np.asarray(lam_true, dtype=float)
+    m = lam.size
+    T = simulate_group_counts(lam, e_hours, alpha_eff, R, rng).astype(float)
+    a_eb = np.empty((R, 1))
+    b_eb = np.empty((R, 1))
+    for r in range(R):
+        a_eb[r, 0], b_eb[r, 0] = bayes.eb_fit(T[r], e_hours)
+    a_x, b_x = expert
+
+    est_ = {
+        "MLE": T / e_hours,
+        "Empirical Bayes": bayes.posterior_mean(T, e_hours, a_eb, b_eb),
+        "Expert prior": bayes.posterior_mean(T, e_hours, a_x, b_x),
+        "Complete pooling": np.broadcast_to(T.sum(axis=1, keepdims=True) / (m * e_hours), T.shape),
+    }
+    sq = {k: (v - lam) ** 2 for k, v in est_.items()}
+    out = {
+        "total_se": {k: v.sum(axis=1) for k, v in sq.items()},
+        "total_nse": {k: (v / lam).sum(axis=1) for k, v in sq.items()},
+        "station_mse": {k: v.mean(axis=0) for k, v in sq.items()},
+        "eb": np.hstack([a_eb, b_eb]),
+    }
+
+    ivs = {
+        "MLE (Garwood)": inf.garwood_interval(T, e_hours, level),
+        "Jeffreys prior": bayes.credible_interval(T, e_hours, 0.5, 0.0, level),
+        "Empirical Bayes": bayes.credible_interval(T, e_hours, a_eb, b_eb, level),
+        "Expert prior": bayes.credible_interval(T, e_hours, a_x, b_x, level),
+    }
+    out["coverage"] = {k: ((lo <= lam) & (lam <= hi)).mean(axis=0) for k, (lo, hi) in ivs.items()}
+    out["width"] = {k: (hi - lo).mean(axis=0) for k, (lo, hi) in ivs.items()}
+
+    y_new = simulate_group_counts(lam, e_new, alpha_eff_new, R, rng)
+    pred = {}
+    lo, hi = bayes.plugin_interval(est_["MLE"], e_new, level)
+    pred["Plug-in (MLE)"] = _prediction_scores(y_new, lo, hi, bayes.plugin_logpmf(y_new, est_["MLE"], e_new))
+    for name, (a_, b_) in (("Predictive, empirical Bayes", (a_eb, b_eb)), ("Predictive, expert prior", (a_x, b_x))):
+        lo, hi = bayes.predictive_interval(T, e_hours, a_, b_, e_new, level)
+        pred[name] = _prediction_scores(y_new, lo, hi, bayes.predictive_logpmf(y_new, T, e_hours, a_, b_, e_new))
+    mu_new = lam * e_new
+    if alpha_eff_new > 0:
+        r_, p_ = 1.0 / alpha_eff_new, 1.0 / (1.0 + alpha_eff_new * mu_new)
+        q = (1 - level) / 2
+        lo, hi = stats.nbinom.ppf(q, r_, p_), stats.nbinom.ppf(1 - q, r_, p_)
+        logpmf = stats.nbinom.logpmf(y_new, r_, p_)
+    else:
+        lo, hi = bayes.plugin_interval(lam, e_new, level)
+        logpmf = bayes.plugin_logpmf(y_new, lam, e_new)
+    pred["Oracle (true law)"] = _prediction_scores(y_new, np.broadcast_to(lo, y_new.shape),
+                                                   np.broadcast_to(hi, y_new.shape), np.broadcast_to(logpmf, y_new.shape))
+    out["pred"] = pred
+    return out
+

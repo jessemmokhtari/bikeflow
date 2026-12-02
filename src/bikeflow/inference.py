@@ -95,10 +95,20 @@ def poisson_intervals(t, e_sum, level: float = 0.95) -> dict[str, tuple[np.ndarr
         lo2 = np.where(above, lo2, mid)
     lr = (lr_lo, 0.5 * (lo2 + hi2))
 
-    # Exact (Garwood): chi-squared quantiles, guaranteed coverage >= level
-    g_lo = np.where(t > 0, stats.chi2.ppf(a / 2, 2 * np.maximum(t, 1)) / (2 * E), 0.0)
-    g_hi = stats.chi2.ppf(1 - a / 2, 2 * t + 2) / (2 * E)
-    return {"Wald": wald, "Likelihood ratio": lr, "Exact (Garwood)": (g_lo, g_hi)}
+    return {"Wald": wald, "Likelihood ratio": lr, "Exact (Garwood)": garwood_interval(t, E, level)}
+
+
+def garwood_interval(t, e_sum, level: float = 0.95) -> tuple[np.ndarray, np.ndarray]:
+    """Exact (Garwood) interval for lam with T ~ Poisson(lam * E): chi-squared quantiles.
+
+    Guaranteed coverage of at least ``level``. Works on arrays of any shape.
+    """
+    t = np.asarray(t, dtype=float)
+    E = np.asarray(e_sum, dtype=float)
+    a = 1.0 - level
+    lo = np.where(t > 0, stats.chi2.ppf(a / 2, 2 * np.maximum(t, 1)) / (2 * E), 0.0)
+    hi = stats.chi2.ppf(1 - a / 2, 2 * t + 2) / (2 * E)
+    return lo, hi
 
 
 def wald_interval(estimate, variance, level: float = 0.95) -> tuple[np.ndarray, np.ndarray]:
