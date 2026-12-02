@@ -29,12 +29,14 @@ for example `pip install -r requirements.txt` then `python -m pytest`.
 | `src/bikeflow/estimation.py` | Poisson and negative binomial estimators (MLE, method of moments) |
 | `src/bikeflow/bayes.py` | Gamma-Poisson posterior, empirical Bayes, posterior predictive |
 | `src/bikeflow/inference.py` | equidispersion test, Wald / likelihood-ratio / Garwood intervals, Bonferroni and Benjamini-Hochberg |
+| `src/bikeflow/risk.py` | Poisson deviance and other losses, GLM fitting by IRLS, oracle excess-risk decomposition |
 | `src/bikeflow/montecarlo.py` | vectorised Monte Carlo simulations and summaries with Monte Carlo errors |
 | `notebooks/01_step1_model.ipynb` | step 1: data quality, descriptive statistics, model assumptions, sufficiency |
 | `notebooks/02_step2_estimation.ipynb` | step 2: MLE, method of moments, negative binomial |
 | `notebooks/03_step3_estimator_properties.ipynb` | step 3, Monte Carlo #1: bias, variance, Cramér-Rao bound, normality, decision theory |
 | `notebooks/04_step4_tests_intervals.ipynb` | step 4, Monte Carlo #2: boundary likelihood-ratio test, interval coverage, Bonferroni and Benjamini-Hochberg |
 | `notebooks/05_step5_bayesian.ipynb` | step 5, Monte Carlo #3: Gamma-Poisson per station, expert and empirical Bayes priors, calibration, Stein effect, prediction |
+| `notebooks/06_step6_empirical_risk.ipynb` | step 6, Monte Carlo #4 (oracle): MLE as empirical risk minimiser, three losses, approximation against estimation error |
 | `docs/data_sheet.md` | data sheet: source, licence, sizes, data dictionary, quality issues |
 | `docs/milestone1_note.md` | milestone 1 note (steps 1 to 5): method, results, limits |
 | `figures/` | figures produced by the notebooks |
