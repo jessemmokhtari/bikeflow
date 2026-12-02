@@ -1,0 +1,62 @@
+# BikeFlow — Predicting Bike-Sharing Demand and Ride Duration
+
+Inference and Monte Carlo on real count data: Citi Bike (New York), June 2022.
+
+The project models the number of bike departures per station and time slot with every method of the course
+(Poisson and negative binomial inference, Bayesian shrinkage, Poisson GLM, regularization, machine learning),
+then uses Monte Carlo simulation to quantify the uncertainty of each conclusion.
+
+## Installation
+
+```bash
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+make install     # editable install of the package and its dependencies (pyproject.toml)
+make data        # downloads the official archive into data/raw/ (not versioned)
+make test        # unit tests
+make notebooks   # executes every notebook in order
+```
+
+`make help` lists all commands. Without `make` (plain Windows), run the equivalent commands from the `Makefile`,
+for example `pip install -r requirements.txt` then `python -m pytest`.
+
+## Repository structure
+
+| Path | Content |
+|---|---|
+| `src/bikeflow/data.py` | loading, quality checks, cleaning, station × day × slot aggregation, exposure |
+| `src/bikeflow/estimation.py` | Poisson and negative binomial estimators (MLE, method of moments) |
+| `notebooks/01_step1_model.ipynb` | step 1: data quality, descriptive statistics, model assumptions, sufficiency |
+| `notebooks/02_step2_estimation.ipynb` | step 2: MLE, method of moments, negative binomial |
+| `docs/data_sheet.md` | data sheet: source, licence, sizes, data dictionary, quality issues |
+| `figures/` | figures produced by the notebooks |
+| `tests/` | unit tests |
+| `scripts/download_data.py` | downloads the raw data |
+| `pyproject.toml`, `requirements.txt` | package metadata and dependencies |
+| `Makefile` | shortcuts: install, data, test, notebooks, clean |
+
+## Data and column roles
+
+Source: <https://s3.amazonaws.com/tripdata/2022-citibike-tripdata.zip> (member `202206-citibike-tripdata.zip`),
+published under the Citi Bike Data License Agreement. June 2022: 4 CSV files, 3,343,914 raw trips.
+
+| Role | Variable |
+|---|---|
+| Y_i (count) | departures per (station, day, slot) |
+| e_i (exposure) | slot length in hours (3 to 6) |
+| groups | start station (1,557) |
+| covariates | slot, day of week, weekend, holiday; distance to centre, station density, latitude, longitude, day of month |
+| amounts | trip duration (minutes), linked to its unit through `unit_id` |
+
+After cleaning: 233,550 units (1,557 stations × 30 days × 5 slots), 14.1% zeros, mean 14.3, variance 451.
+
+## Authors and licence
+
+Jessem Mokhtari, Yacine Hachicha.
+
+The code is released under the MIT licence (see `LICENSE`). It does not cover the Citi Bike data, which remain
+under the Citi Bike Data License Agreement and are not redistributed here.
+
+## Reproducibility
+
+Every simulation uses one `numpy.random.default_rng(seed)` per experiment, with the seed reported in the notebook.
+Raw data is never committed: only the download script is.

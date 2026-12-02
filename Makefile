@@ -1,0 +1,26 @@
+PYTHON ?= python
+NOTEBOOKS := notebooks/01_step1_model.ipynb notebooks/02_step2_estimation.ipynb
+
+.PHONY: help install data test notebooks clean
+
+help:  ## List the available commands
+	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+
+install:  ## Install the package and its dependencies (editable)
+	$(PYTHON) -m pip install -r requirements.txt
+
+data:  ## Download the raw Citi Bike data into data/raw/
+	$(PYTHON) scripts/download_data.py
+
+test:  ## Run the unit tests
+	$(PYTHON) -m pytest
+
+notebooks:  ## Execute all notebooks in place, in order
+	@for nb in $(NOTEBOOKS); do \
+		$(PYTHON) -m jupyter nbconvert --to notebook --execute --inplace $$nb \
+			--ExecutePreprocessor.timeout=3600 || exit 1; \
+	done
+
+clean:  ## Remove caches and build artefacts
+	find . -name __pycache__ -not -path './data/*' -prune -exec rm -rf {} +
+	rm -rf .pytest_cache src/*.egg-info build
