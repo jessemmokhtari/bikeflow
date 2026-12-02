@@ -1,5 +1,7 @@
 # BikeFlow — Predicting Bike-Sharing Demand and Ride Duration
 
+[![CI](https://github.com/jessemmokhtari/bikeflow/actions/workflows/ci.yml/badge.svg)](https://github.com/jessemmokhtari/bikeflow/actions/workflows/ci.yml)
+
 Inference and Monte Carlo on real count data: Citi Bike (New York), June 2022.
 
 The project models the number of bike departures per station and time slot with every method of the course
