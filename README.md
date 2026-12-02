@@ -36,6 +36,7 @@ for example `pip install -r requirements.txt` then `python -m pytest`.
 | `notebooks/04_step4_tests_intervals.ipynb` | step 4, Monte Carlo #2: boundary likelihood-ratio test, interval coverage, Bonferroni and Benjamini-Hochberg |
 | `notebooks/05_step5_bayesian.ipynb` | step 5, Monte Carlo #3: Gamma-Poisson per station, expert and empirical Bayes priors, calibration, Stein effect, prediction |
 | `docs/data_sheet.md` | data sheet: source, licence, sizes, data dictionary, quality issues |
+| `docs/milestone1_note.md` | milestone 1 note (steps 1 to 5): method, results, limits |
 | `figures/` | figures produced by the notebooks |
 | `tests/` | unit tests |
 | `scripts/download_data.py` | downloads the raw data |
