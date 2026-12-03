@@ -9,6 +9,7 @@ inference   hypothesis tests, confidence intervals and multiple-testing correcti
 risk        losses, Poisson GLM by IRLS, oracle excess-risk decomposition
 biasvar     polynomial and spline bases, bias-variance Monte Carlo of the log-rate
 regularization  ridge and lasso Poisson regression, penalty selection, sparse-oracle Monte Carlo
+glm         Wald covariances, negative-binomial GLM, bootstrap, coverage Monte Carlo
 montecarlo  vectorised Monte Carlo simulations with Monte Carlo errors
 """
 

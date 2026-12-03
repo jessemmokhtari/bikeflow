@@ -6,7 +6,8 @@ NOTEBOOKS := notebooks/01_step1_model.ipynb \
              notebooks/05_step5_bayesian.ipynb \
              notebooks/06_step6_empirical_risk.ipynb \
              notebooks/07_step7_bias_variance.ipynb \
-             notebooks/08_step8_regularization.ipynb
+             notebooks/08_step8_regularization.ipynb \
+             notebooks/09_step9_poisson_glm.ipynb
 
 .PHONY: help install data test notebooks clean
 
