@@ -7,6 +7,7 @@ estimation  Poisson and negative binomial point estimators
 bayes       Gamma-Poisson posterior, empirical Bayes and posterior predictive
 inference   hypothesis tests, confidence intervals and multiple-testing corrections
 risk        losses, Poisson GLM by IRLS, oracle excess-risk decomposition
+biasvar     polynomial and spline bases, bias-variance Monte Carlo of the log-rate
 montecarlo  vectorised Monte Carlo simulations with Monte Carlo errors
 """
 
