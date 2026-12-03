@@ -45,6 +45,7 @@ for example `pip install -r requirements.txt` then `python -m pytest`.
 | `notebooks/09_step9_poisson_glm.ipynb` | step 9, Monte Carlo #5: full Poisson GLM, rate ratios, block tests, diagnostics, quasi-Poisson / robust / cluster / negative-binomial repairs, coverage of Wald intervals under overdispersion |
 | `docs/data_sheet.md` | data sheet: source, licence, sizes, data dictionary, quality issues |
 | `docs/milestone1_note.md` | milestone 1 note (steps 1 to 5): method, results, limits |
+| `docs/milestone2_note.md` | milestone 2 note (steps 6 to 9): risk, bias-variance, regularization, GLM inference |
 | `figures/` | figures produced by the notebooks |
 | `tests/` | unit tests |
 | `scripts/download_data.py` | downloads the raw data |
