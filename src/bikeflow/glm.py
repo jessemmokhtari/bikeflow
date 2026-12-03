@@ -123,7 +123,7 @@ def fit_nb_glm(X, y, offset, alpha: float, beta0=None, max_iter=60, tol=1e-10):
             break
     mu = np.exp(np.clip(X @ beta + offset, -50, 50))
     w = mu / (1.0 + alpha * mu)
-    return beta, converged, np.linalg.inv((X * w[:, None]).T @ X)
+    return beta, converged, np.linalg.inv((X * w[:, None]).T @ X + 1e-10 * np.eye(p))
 
 
 def fit_nb_mle(X, y, offset, beta0=None, bounds=(1e-3, 20.0)):

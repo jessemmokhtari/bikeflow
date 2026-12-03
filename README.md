@@ -30,6 +30,7 @@ for example `pip install -r requirements.txt` then `python -m pytest`.
 | `src/bikeflow/bayes.py` | Gamma-Poisson posterior, empirical Bayes, posterior predictive |
 | `src/bikeflow/inference.py` | equidispersion test, Wald / likelihood-ratio / Garwood intervals, Bonferroni and Benjamini-Hochberg |
 | `src/bikeflow/risk.py` | Poisson deviance and other losses, GLM fitting by IRLS, oracle excess-risk decomposition |
+| `src/bikeflow/mixture.py` | EM for mixtures of log-normals, frequency models of a period, total quantity simulation, bootstrap of the parameters |
 | `src/bikeflow/compare.py` | model comparison under the Poisson deviance: tree, boosting, k nearest, Lorenz and Gini, paired bootstrap, repeated cross-validation by day |
 | `src/bikeflow/glm.py` | Wald covariances (naive, quasi, robust, cluster), negative-binomial GLM, parametric bootstrap, coverage simulation |
 | `src/bikeflow/regularization.py` | penalised Poisson regression (ridge, lasso) by proximal Newton, CV/AIC/BIC choice of the penalty, sparse oracle simulation |
@@ -45,6 +46,7 @@ for example `pip install -r requirements.txt` then `python -m pytest`.
 | `notebooks/08_step8_regularization.ipynb` | step 8, Monte Carlo #4: ridge and lasso as posterior modes, penalty chosen by CV, AIC and BIC, support recovery on a sparse GLM oracle |
 | `notebooks/09_step9_poisson_glm.ipynb` | step 9, Monte Carlo #5: full Poisson GLM, rate ratios, block tests, diagnostics, quasi-Poisson / robust / cluster / negative-binomial repairs, coverage of Wald intervals under overdispersion |
 | `notebooks/10_step10_models_vs_ml.ipynb` | step 10, Monte Carlo #6: GLM, ridge GLM, tree, boosting and k nearest neighbours under the Poisson deviance, calibration, Lorenz and Gini, learning curves, repeated cross-validation and paired bootstrap |
+| `notebooks/11_step11_mixtures_total.ipynb` | step 11, Monte Carlo #7: trip durations as amounts, EM for log-normal mixtures (against GaussianMixture and k-means, BIC), generalised Pareto tail, total quantity of a day under three frequency models, parameter uncertainty |
 | `docs/data_sheet.md` | data sheet: source, licence, sizes, data dictionary, quality issues |
 | `docs/milestone1_note.md` | milestone 1 note (steps 1 to 5): method, results, limits |
 | `docs/milestone2_note.md` | milestone 2 note (steps 6 to 9): risk, bias-variance, regularization, GLM inference |
