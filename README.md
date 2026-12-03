@@ -50,6 +50,8 @@ for example `pip install -r requirements.txt` then `python -m pytest`.
 | `docs/data_sheet.md` | data sheet: source, licence, sizes, data dictionary, quality issues |
 | `docs/milestone1_note.md` | milestone 1 note (steps 1 to 5): method, results, limits |
 | `docs/milestone2_note.md` | milestone 2 note (steps 6 to 9): risk, bias-variance, regularization, GLM inference |
+| `docs/final_report.md` | final report (steps 1 to 12): synthesis, uncertainty, calibration, recommendation |
+| `docs/defense_prep.md` | oral defense preparation: likely questions and answers with the numbers |
 | `figures/` | figures produced by the notebooks |
 | `tests/` | unit tests |
 | `scripts/download_data.py` | downloads the raw data |
