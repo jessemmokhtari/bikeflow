@@ -174,7 +174,18 @@ class Designer:
             "full GLM": full,
             "rich GLM": np.hstack([full, tensor, slot_centre]),
         }
-        return {k: X[:, independent_columns(X)] for k, X in designs.items()}
+        kept = {k: independent_columns(X) for k, X in designs.items()}
+        slot_names = list(pd.get_dummies(u["slot"], drop_first=True).columns)
+        dow_names = list(pd.get_dummies(u["day_of_week"], drop_first=True).columns)
+        labels = (["intercept"] + [f"slot {s}" for s in slot_names] + [f"day {d}" for d in dow_names]
+                  + ["weekend", "holiday", "day of month"]
+                  + [f"{name} spline {j + 1}" for name, mat in [("distance to centre", centre),
+                                                               ("stations within 500 m", self._spline("n_stations_500m")),
+                                                               ("latitude", lat_b), ("longitude", lng_b)]
+                     for j in range(mat.shape[1])]
+                  + [f"slot {s} x weekend" for s in slot_names])
+        self.full_labels = [labels[i] for i in kept["full GLM"]]      # names of the columns of the 'full GLM' design
+        return {k: X[:, kept[k]] for k, X in designs.items()}
 
 
 def gbm_features(units: pd.DataFrame):
